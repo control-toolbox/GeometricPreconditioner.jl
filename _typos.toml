@@ -1,0 +1,9 @@
+[default]
+locale = "en"
+
+[default.extend-words]
+# French title of a reference
+hybrides = "hybrides"
+
+[files]
+extend-exclude = ["*.json", "*.toml", "*.svg"]
