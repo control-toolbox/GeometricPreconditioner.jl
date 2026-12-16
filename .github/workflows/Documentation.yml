@@ -4,9 +4,17 @@ on:
   push:
     branches:
       - main
-    tags: '*'
+    tags:
+      - 'v[0-9]+\.[0-9]+\.[0-9]+'   # v0.4.0 yes, v0.4.0-beta no
   pull_request:
-  
+    types: [labeled, synchronize, reopened]
+
 jobs:
   call:
+    if: >
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'run documentation') &&
+        (github.event.action != 'labeled' ||
+         github.event.label.name == 'run documentation' ||
+         github.event.label.name == 'documentation push preview'))
     uses: control-toolbox/CTActions/.github/workflows/documentation.yml@main

@@ -103,12 +103,14 @@ function fit_ellipse(x, y)
 end
 
 """
-    plot_sol(sol, size = (800, 600))
+    plot_sol(sol, t, size = (800, 600))
 
 Plot the solution of an optimal control problem, showing state, costate, and control variables.
 
 # Arguments
-- `sol`: Solution object from DifferentialEquations.jl (ODE solution)
+- `sol`: Trajectory of a Hamiltonian flow of OptimalControl.jl: `sol(t)` is the pair `(x̂, p̂)`
+  of the augmented state `(x⁰, x)` and costate `(p⁰, p)`
+- `t`: Times at which the solution is plotted
 - `size`: Tuple specifying figure size (width, height), default (800, 600)
 
 # Returns
@@ -119,14 +121,14 @@ Plot the solution of an optimal control problem, showing state, costate, and con
 - Control u is computed as sign(p) (bang-bang control)
 - Layout: 2x2 grid for state/costate, with control plot below
 """
-function plot_sol(sol, size = (800, 600))
+function plot_sol(sol, t, size = (800, 600))
 
-    # Extract time and state/costate variables from solution
-    t = sol.t                                     # Time points
-    x⁰ = [sol.u[i][1] for i in 1:length(sol.u)]   # First state variable
-    x  = [sol.u[i][2] for i in 1:length(sol.u)]   # Second state variable
-    p⁰ = [sol.u[i][3] for i in 1:length(sol.u)]   # First costate variable
-    p  = [sol.u[i][4] for i in 1:length(sol.u)]   # Second costate variable
+    # Extract state/costate variables from the solution
+    z = sol.(t)                                   # Pairs (augmented state, augmented costate)
+    x⁰ = [x̂[1] for (x̂, p̂) in z]                   # First state variable
+    x  = [x̂[2] for (x̂, p̂) in z]                   # Second state variable
+    p⁰ = [p̂[1] for (x̂, p̂) in z]                   # First costate variable
+    p  = [p̂[2] for (x̂, p̂) in z]                   # Second costate variable
     u = sign.(p)                                  # Control (bang-bang: ±1)
 
     # Create individual plots for each variable

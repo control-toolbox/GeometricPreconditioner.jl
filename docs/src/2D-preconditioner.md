@@ -1,3 +1,5 @@
+# Geometric preconditioner
+
 ```@setup main
 using MINPACK
 function fsolve(f, j, x; kwargs...)
@@ -26,7 +28,7 @@ using GeometricPreconditioner
 using OptimalControl
 using Plots
 using ForwardDiff
-using DifferentialEquations
+using OrdinaryDiffEq
 using MINPACK
 using Statistics
 using LinearAlgebra
@@ -57,51 +59,54 @@ with fixed initial state ``x_0``, initial time ``t_0``, final state ``x_f`` and 
 
 where ``\hat p = (p^0, p)`` is the augmented costate, composed of the costate ``p`` associated with the state ``x`` and multiplier ``p^0`` associated with the cost ``x^0``. The flow ``\varphi`` associated to the true Hamiltonian ``H`` is computed thanks to the `Flow` and the `Hamiltonian` functions, computed properly as proposed in the last section. 
 
-!!! details
-    ```@example main 
-    # Global control variable for bang-bang control (±1)
-    global α = 1
+::: details Details
 
-    # Condition function: triggers callback when p = 0 (control switching)
-    function condition(z, t, integrator)                        
-        x⁰,x,p⁰,p = z
-        return p
+```@example main 
+# Global control variable for bang-bang control (±1)
+global α = 1
+
+# Condition function: triggers callback when p = 0 (control switching)
+function condition(z, t, integrator)                        
+    x⁰,x,p⁰,p = z
+    return p
+end
+
+# Affect function: flips control sign when condition is met (bang-bang switching)
+function affect!(integrator)                                
+    global α = -α
+    nothing
+end
+
+cb = ContinuousCallback(condition, affect!)                     # Continuous callback for control switching
+H(x, p) = p[1] * x[2] + α * p[2]                                # Hamiltonian function
+ϕ_ = Flow(Hamiltonian(H); callback = cb, abstol = 1e-10, reltol = 1e-10)         # Hamiltonian flow with maximizing control 
+
+# Flow wrapper for shooting function: sets initial control direction based on costate
+function ϕ(t0, x0, p0, tf; kwargs...)                       
+    if p0[2] == 0
+        global α = -sign(p0[1])  # Set control based on p⁰ if p₀ = 0
+    else
+        global α = sign(p0[2])    # Set control based on p
     end
+    return ϕ_(t0, x0, p0, tf; kwargs...)
+end
 
-    # Affect function: flips control sign when condition is met (bang-bang switching)
-    function affect!(integrator)                                
-        global α = -α
-        nothing
+# Flow wrapper for plotting: handles the times of a trajectory
+function ϕ(times, x0, p0; kwargs...)                     
+    if p0[2] == 0
+        global α = -sign(p0[1])
+    else
+        global α = sign(p0[2])
     end
+    return ϕ_(times, x0, p0; kwargs...)
+end
+```
 
-    cb = ContinuousCallback(condition, affect!)                     # Continuous callback for control switching
-    H(x, p) = p[1] * x[2] + α * p[2]                                # Hamiltonian function
-    ϕ_ = Flow(OptimalControl.Hamiltonian(H), callback = cb)         # Hamiltonian flow with maximizing control 
-
-    # Flow wrapper for shooting function: sets initial control direction based on costate
-    function ϕ(t0, x0, p0, tf; kwargs...)                       
-        if p0[2] == 0
-            global α = -sign(p0[1])  # Set control based on p⁰ if p₀ = 0
-        else
-            global α = sign(p0[2])    # Set control based on p
-        end
-        return ϕ_(t0, x0, p0, tf; kwargs...)
-    end
-
-    # Flow wrapper for plotting: handles time interval tuple
-    function ϕ((t0, tf), x0, p0; kwargs...)                     
-        if p0[2] == 0
-            global α = -sign(p0[1])
-        else
-            global α = sign(p0[2])
-        end
-        return ϕ_((t0, tf), x0, p0; kwargs...)
-    end
-    ```
+:::
 
 ## Classical shooting method
 
-The general shooting function ``S \colon \mathbb R^2 \to \mathbb R`` associated to this Hamiltonian is defined by 
+The general shooting function ``S \colon \mathbf R^2 \to \mathbf R`` associated to this Hamiltonian is defined by 
 
 ```math
     S(\hat p_0) = \pi_x \big( \varphi(t_0, \hat x_0, \hat p_0, t_f) \big),
@@ -115,7 +120,7 @@ We are interested in two normalizations of this shooting function which leads to
     S_1(p_0) = S(-1, p_0) \qquad \text{and} \qquad S_2(p_0) = S \big( \eta(p_0), p_0 \big)
 ```
 
-where the function ``\eta \colon [-1, 1] \to \mathbb R`` is defined by 
+where the function ``\eta \colon [-1, 1] \to \mathbf R`` is defined by 
 
 ```math
     \eta(p) = -\sqrt{ 1 - p^2}.
@@ -175,16 +180,17 @@ And we can compute the optimal trajectory and plot the solution.
 
 ```@example main
 # Compute optimal trajectory
-sol = ϕ((t0, tf), x0, [η(p0_sol.x[1]), p0_sol.x[1]], saveat=range(t0, tf, 500))
+times = range(t0, tf, 500)
+sol = ϕ(times, x0, [η(p0_sol.x[1]), p0_sol.x[1]])
 # Plot the optimal solution (state, costate, and control) (see utils.jl)
-plot_sol(sol)
+plot_sol(sol, times)
 ```
 
 ## Construction of the geometric preconditioner
 
 The goal is now to use the geometric preconditioning method proposed in [insert article]. For this purpose, the first step is to create points on the boundary of the accessible augmented set, and to fit an ellipse to these points. 
 
-The second step is to create the linear diffeomorphism ``\phi \colon \mathbb R^2 \to \mathbb R^2, \hat x \to A \hat x + B`` that transforms the fitted ellipse into the unit circle, and that satisfies the condition 
+The second step is to create the linear diffeomorphism ``\phi \colon \mathbf R^2 \to \mathbf R^2, \hat x \to A \hat x + B`` that transforms the fitted ellipse into the unit circle, and that satisfies the condition 
 
 ```math
     \frac{\partial \phi}{\partial x^0} = k e_1, 
@@ -198,7 +204,7 @@ with ``k>0`` and ``e_1 = (1,0)``. In this context, we denote
     B = \left( \begin{array}{c} B_{x^0} \\ B_{x} \end{array} \right).
 ```
 
- This diffeomorphism is given by the semi-axes ``a,b >0``, the angle ``\theta \in [0, \frac{\pi}{2}[`` between the semi-axis ``b`` and the x-axis, and the center ``c \in \mathbb R^2`` by 
+ This diffeomorphism is given by the semi-axes ``a,b >0``, the angle ``\theta \in [0, \frac{\pi}{2}[`` between the semi-axis ``b`` and the x-axis, and the center ``c \in \mathbf R^2`` by 
 
 ```math 
     \phi(x) = r(-\beta_0) s(a^{-1}, b^{-1}) r(\theta) (x - c),
@@ -214,45 +220,49 @@ where ``r`` and ``s`` correspond respectively to the rotation and the scaling ma
 
 and where ``\beta_0 = \arctan \left(\frac{a \sin(\theta)}{b \cos(\theta)} \right)``. 
 
-!!! details "Function `plot_ellipse`"
-    ```@example main
-    function plot_ellipse(a,b,θ,c,φ,x)
-        # Generate data for the boundary of the accessible set
-        n_ = 100                                                            # Number of points for boundary
-        # Create initial costate values along the boundary
-        p0_ = [[[-1, i] for i ∈ range(-tf, 0, n_)];                         # Left side (p⁰ = -1)
-            [[1, i] for i ∈ range(tf, 0, n_)]]                              # Right side (p⁰ = 1)
-        x_ = zeros(2, 2*n_); p_ = zeros(2, 2*n_)                            # Initialize final state and costate arrays
-        # Compute flow for each initial costate to get the boundary
-        for i in eachindex(p0_)
-            x_[:,i], p_[:,i] = ϕ(t0, x0, p0_[i], tf)                        # Compute Hamiltonian flow
-        end
+::: details Function `plot_ellipse`
 
-        # Generate ellipse points
-        β = range(-Base.π, Base.π; length = 100)                            # Angle parameter for ellipse
-        # Compute ellipse points: rotate by -θ, scale by (a,b), shift by center c
-        xₑ = r(-θ)*s(a,b)*
-            transpose(reduce(hcat,[sin.(β), cos.(β)])).+c                   # Ellipse boundary points
-
-        # Transform coordinates using the function ϕ
-        y = φ(x); y_ = φ(x_); yₑ = φ(xₑ)                                    # Apply transformation to all data
-
-        # Plot in original coordinates (x, x⁰)
-        plt_x = plot(x_[2,:], x_[1,:], label = nothing)                     # Accessible set boundary
-        scatter!(x[2,:], x[1,:], label="Observations", legend = :topleft)   # Data points
-        plot!(xₑ[2,:], xₑ[1,:], label = "Fitted ellipse")                   # Fitted ellipse
-        plot!(xlim = [-15,15], ylim = [-15,15], xlabel = "x", ylabel = "x⁰")
-
-        # Plot in transformed coordinates (y, y⁰)
-        plt_y = plot(y_[2,:], y_[1,:], label = nothing)                     # Transformed boundary
-        scatter!(y[2,:], y[1,:], label="")                                  # Transformed observations
-        plot!(yₑ[2,:], yₑ[1,:], label = "")                                 # Transformed ellipse
-        plot!( xlabel = "y", ylabel = "y⁰")
-
-        return plot(plt_x, plt_y, layout = (1,2), size=(800, 400))
+```@example main
+function plot_ellipse(a,b,θ,c,φ,x)
+    # Generate data for the boundary of the accessible set
+    n_ = 100                                                            # Number of points for boundary
+    # Create initial costate values along the boundary
+    p0_ = [[[-1, i] for i ∈ range(-tf, 0, n_)];                         # Left side (p⁰ = -1)
+        [[1, i] for i ∈ range(tf, 0, n_)]]                              # Right side (p⁰ = 1)
+    x_ = zeros(2, 2*n_); p_ = zeros(2, 2*n_)                            # Initialize final state and costate arrays
+    # Compute flow for each initial costate to get the boundary
+    for i in eachindex(p0_)
+        x_[:,i], p_[:,i] = ϕ(t0, x0, p0_[i], tf)                        # Compute Hamiltonian flow
     end
-    nothing; # hide
-    ```
+
+    # Generate ellipse points
+    β = range(-Base.π, Base.π; length = 100)                            # Angle parameter for ellipse
+    # Compute ellipse points: rotate by -θ, scale by (a,b), shift by center c
+    xₑ = r(-θ)*s(a,b)*
+        transpose(reduce(hcat,[sin.(β), cos.(β)])).+c                   # Ellipse boundary points
+
+    # Transform coordinates using the function ϕ
+    y = φ(x); y_ = φ(x_); yₑ = φ(xₑ)                                    # Apply transformation to all data
+
+    # Plot in original coordinates (x, x⁰)
+    plt_x = plot(x_[2,:], x_[1,:], label = nothing)                     # Accessible set boundary
+    scatter!(x[2,:], x[1,:], label="Observations", legend = :topleft)   # Data points
+    plot!(xₑ[2,:], xₑ[1,:], label = "Fitted ellipse")                   # Fitted ellipse
+    plot!(xlim = [-15,15], ylim = [-15,15], xlabel = "x", ylabel = "x⁰")
+
+    # Plot in transformed coordinates (y, y⁰)
+    plt_y = plot(y_[2,:], y_[1,:], label = nothing)                     # Transformed boundary
+    scatter!(y[2,:], y[1,:], label="")                                  # Transformed observations
+    plot!(yₑ[2,:], yₑ[1,:], label = "")                                 # Transformed ellipse
+    plot!( xlabel = "y", ylabel = "y⁰")
+
+    return plot(plt_x, plt_y, layout = (1,2), size=(800, 400))
+end
+nothing; # hide
+```
+
+:::
+
 This is done in the following code block
 
 
@@ -285,13 +295,13 @@ A = r(-β₀)*s(1/a,1/b)*r(θ); B = -A*c                # Compute transformation
 plot_ellipse(a, b, θ, c, φ, x)
 ```
 
-The general shooting function ``T \colon \mathbb R^2 \to \mathbb R`` in the new coordinates is defined by 
+The general shooting function ``T \colon \mathbf R^2 \to \mathbf R`` in the new coordinates is defined by 
 
 ```math
     T(\hat q) = A_{x} \varphi \big(t_0, \hat x_0, \hat p_0 (A^\top \hat q), t_f \big) + B_{x} - y_T,
 ```
 
-where the function ``\hat p_0 \colon \mathbb R^2 \to \mathbb R^2`` corresponds to the mapping between the final and the initial augmented costate, and is given by
+where the function ``\hat p_0 \colon \mathbf R^2 \to \mathbf R^2`` corresponds to the mapping between the final and the initial augmented costate, and is given by
 
 ```math
     \hat p_0(p^0, p) = (p^0, p + p^0 t_f),
@@ -362,10 +372,10 @@ One can easily retrieve the solution from the zero of ``T_2``:
 ```@example main 
 # Transform the solution back to original coordinates
 p0_sol = p₀(transpose(A)*[η(q_sol.x[1]), q_sol.x[1]])       # Convert optimal q back to original p coordinates
-sol = ϕ((t0, tf), x0, p0_sol, saveat=range(t0, tf, 500))    # Compute optimal trajectory in original coordinates
+sol = ϕ(times, x0, p0_sol)                                  # Compute optimal trajectory in original coordinates
 
 # Plot the optimal solution
-plot_sol(sol)
+plot_sol(sol, times)
 ```
 
 ## Comparison 
@@ -379,134 +389,137 @@ Since the boundary of the augmented accessible set is not exactly the fitted ell
 
 The code below compare the convergence of function ``T_2`` and ``S_2``, and the function ``T_2`` with the natural initial guess.
 
-!!! details "Code to compare convergence"
-    The code below compares the convergence of these two shooting functions, and provides the following plot.
-    ```@example main
-    # ============================================================================
-    # CONVERGENCE ANALYSIS: Compare S₂ and T₂ shooting methods
-    # ============================================================================
+::: details Code to compare convergence
 
-    # Discretize the accessible final state range
-    global xT = 0;
-    q0_span = range(-1, 1, length=10000)                    # Range of q₀ values
-    T2_span = [T₂(q) for q ∈ q0_span]                       # Compute T₂ over the range
-    ε = 0.2                                                 # Tolerance for boundary selection
-    i1 = findfirst(x -> x > T2_span[1]+ε , T2_span)         # Find start index
-    i2 = findlast(x -> x < T2_span[end]-ε, T2_span)         # Find end index
+The code below compares the convergence of these two shooting functions, and provides the following plot.
+```@example main
+# ============================================================================
+# CONVERGENCE ANALYSIS: Compare S₂ and T₂ shooting methods
+# ============================================================================
 
-    N = 1000                                                # Number of test points
-    sol_T2 = range(q0_span[i1], q0_span[i2], length=N)      # q₀ values for testing
-    # Convert to corresponding p₀ values in original coordinates
-    sol_S2 = [((p₀(transpose(A)*[η(q), q]))/(norm(p₀(transpose(A)*[η(q), q]), 2)))[2]  for q ∈ sol_T2]
+# Discretize the accessible final state range
+global xT = 0;
+q0_span = range(-1, 1, length=10000)                    # Range of q₀ values
+T2_span = [T₂(q) for q ∈ q0_span]                       # Compute T₂ over the range
+ε = 0.2                                                 # Tolerance for boundary selection
+i1 = findfirst(x -> x > T2_span[1]+ε , T2_span)         # Find start index
+i2 = findlast(x -> x < T2_span[end]-ε, T2_span)         # Find end index
 
-    xT_span = [S₂(p) for p ∈ sol_S2]                        # Target states for S₂
-    yT_span = [T₂(q) for q ∈ sol_T2]                        # Target states for T₂
+N = 1000                                                # Number of test points
+sol_T2 = range(q0_span[i1], q0_span[i2], length=N)      # q₀ values for testing
+# Convert to corresponding p₀ values in original coordinates
+sol_S2 = [((p₀(transpose(A)*[η(q), q]))/(norm(p₀(transpose(A)*[η(q), q]), 2)))[2]  for q ∈ sol_T2]
 
-    # Initialize storage arrays for convergence analysis
-    fnorms_S2 = zeros(N, 100)                               # Norm of S₂ at each iteration
-    fnorms_T2 = zeros(N, 100)                               # Norm of T₂ at each iteration (in x-space)
-    fnorms_T2_IG = zeros(N,100)                             # Norm of T₂ at each iteration (in x-space), with natural initial guess
-    iterates_S2 = zeros(N, 100)                             # Iterates of S₂
-    iterates_T2 = zeros(N, 100)                             # Iterates of T₂
-    iterates_T2_IG = zeros(N, 100)                          # Iterates of T₂ with natural initial guess
-    # Convergence status: -1=not converged, 1=converged, 0=converged but hit bounds
-    conv_S2 = zeros(N,1)                                    # Convergence status of S₂
-    conv_T2 = zeros(N,1)                                    # Convergence status of T₂
-    conv_T2_IG = zeros(N,1)                                 # Convergence status of T₂ with natural initial guess
+xT_span = [S₂(p) for p ∈ sol_S2]                        # Target states for S₂
+yT_span = [T₂(q) for q ∈ sol_T2]                        # Target states for T₂
 
-    # Intermediate function: compute S value from T iterates (for error comparison)
-    T₂_(q0) = abs(q0) < 1 ? S(p₀(transpose(A)*[η.(q0),q0])) : sign(q0) * tf - xT
+# Initialize storage arrays for convergence analysis
+fnorms_S2 = zeros(N, 100)                               # Norm of S₂ at each iteration
+fnorms_T2 = zeros(N, 100)                               # Norm of T₂ at each iteration (in x-space)
+fnorms_T2_IG = zeros(N,100)                             # Norm of T₂ at each iteration (in x-space), with natural initial guess
+iterates_S2 = zeros(N, 100)                             # Iterates of S₂
+iterates_T2 = zeros(N, 100)                             # Iterates of T₂
+iterates_T2_IG = zeros(N, 100)                          # Iterates of T₂ with natural initial guess
+# Convergence status: -1=not converged, 1=converged, 0=converged but hit bounds
+conv_S2 = zeros(N,1)                                    # Convergence status of S₂
+conv_T2 = zeros(N,1)                                    # Convergence status of T₂
+conv_T2_IG = zeros(N,1)                                 # Convergence status of T₂ with natural initial guess
 
-    # Main loop: test convergence for N different target states
-    for i = 1:N
-        # Set current target state
-        global xT = xT_span[i]
+# Intermediate function: compute S value from T iterates (for error comparison)
+T₂_(q0) = abs(q0) < 1 ? S(p₀(transpose(A)*[η.(q0),q0])) : sign(q0) * tf - xT
 
-        ### Test S₂ (original shooting function) ###
-        global iterate_S2 = Vector{Float64}()                                               # Clear old iterates
-        q_sol_S2 = fsolve(S₂!, JS₂!, [-0.75], show_trace = false, tracing = true)           # Solve with fixed initial guess
-        if q_sol_S2.converged
-            fnorm_S2 = [q_sol_S2.trace.trace[j].fnorm for j ∈ 1:length(q_sol_S2.trace.trace)]
-            iterates_S2[i,1:length(iterate_S2)] = iterate_S2
-            conv_S2[i] = length(findall(x-> abs(x) > 1, iterate_S2)) == 0           
-            fnorms_S2[i,1:length(fnorm_S2)] = fnorm_S2
-        else
-            conv_S2[i] = -1                                                                 # Not converged
-        end
+# Main loop: test convergence for N different target states
+for i = 1:N
+    # Set current target state
+    global xT = xT_span[i]
 
-        ### Test T₂ (transformed shooting function) ###
-        global iterate_T2 = Vector{Float64}()                                               # Clear old iterates
-        q_sol_T2 = fsolve(T₂!, JT₂!, [0.0], show_trace = false, tracing = true)             # Solve with fixed initial guess
-        if q_sol_T2.converged
-            iterates_T2[i,1:length(iterate_T2)] = iterate_T2
-            conv_T2[i] = length(findall(x-> abs(x) > 1, iterate_T2)) == 0
-            fnorms_T2[i, 1:length(iterate_T2)] = abs.(T₂_.(iterate_T2))
-        else
-            conv_T2[i] = -1                                                                 # Not converged
-        end
-
-        ### Test T₂ with natural initial guess ###
-        global iterate_T2 = Vector{Float64}()                                               # Clear old iterates
-        q_sol_T2_IG = fsolve(T₂!, JT₂!, [yT_span[i]], show_trace = false, tracing = true)   # Solve with target as initial guess
-        if q_sol_T2_IG.converged
-            iterates_T2_IG[i,1:length(iterate_T2)] = iterate_T2
-            conv_T2_IG[i] = length(findall(x-> abs(x) > 1, iterate_T2)) == 0
-            fnorms_T2_IG[i, 1:length(iterate_T2)] = abs.(T₂_.(iterate_T2))
-        else
-            conv_T2_IG[i] = -1                               # Not converged
-        end
+    ### Test S₂ (original shooting function) ###
+    global iterate_S2 = Vector{Float64}()                                               # Clear old iterates
+    q_sol_S2 = fsolve(S₂!, JS₂!, [-0.75], show_trace = false, tracing = true)           # Solve with fixed initial guess
+    if q_sol_S2.converged
+        fnorm_S2 = [q_sol_S2.trace.trace[j].fnorm for j ∈ 1:length(q_sol_S2.trace.trace)]
+        iterates_S2[i,1:length(iterate_S2)] = iterate_S2
+        conv_S2[i] = length(findall(x-> abs(x) > 1, iterate_S2)) == 0           
+        fnorms_S2[i,1:length(fnorm_S2)] = fnorm_S2
+    else
+        conv_S2[i] = -1                                                                 # Not converged
     end
 
-    # Compute mean error norms across all test cases
-    mean_fnorms_S2 = mean(fnorms_S2, dims = 1)
-    mean_fnorms_T2 = mean(fnorms_T2, dims = 1)
-    mean_fnorms_T2_IG = mean(fnorms_T2_IG, dims = 1)
+    ### Test T₂ (transformed shooting function) ###
+    global iterate_T2 = Vector{Float64}()                                               # Clear old iterates
+    q_sol_T2 = fsolve(T₂!, JT₂!, [0.0], show_trace = false, tracing = true)             # Solve with fixed initial guess
+    if q_sol_T2.converged
+        iterates_T2[i,1:length(iterate_T2)] = iterate_T2
+        conv_T2[i] = length(findall(x-> abs(x) > 1, iterate_T2)) == 0
+        fnorms_T2[i, 1:length(iterate_T2)] = abs.(T₂_.(iterate_T2))
+    else
+        conv_T2[i] = -1                                                                 # Not converged
+    end
 
-    # Remove trailing zeros (beyond convergence) with tolerance
-    ε = 1e-9;
-    mean_fnorms_S2 = mean_fnorms_S2[1:findall(x -> x < ε, mean_fnorms_S2)[1][2]]
-    mean_fnorms_T2 = mean_fnorms_T2[1:findall(x -> x < ε, mean_fnorms_T2)[1][2]]
-    mean_fnorms_T2_IG = mean_fnorms_T2_IG[1:findall(x -> x < ε, mean_fnorms_T2_IG)[1][2]]
+    ### Test T₂ with natural initial guess ###
+    global iterate_T2 = Vector{Float64}()                                               # Clear old iterates
+    q_sol_T2_IG = fsolve(T₂!, JT₂!, [yT_span[i]], show_trace = false, tracing = true)   # Solve with target as initial guess
+    if q_sol_T2_IG.converged
+        iterates_T2_IG[i,1:length(iterate_T2)] = iterate_T2
+        conv_T2_IG[i] = length(findall(x-> abs(x) > 1, iterate_T2)) == 0
+        fnorms_T2_IG[i, 1:length(iterate_T2)] = abs.(T₂_.(iterate_T2))
+    else
+        conv_T2_IG[i] = -1                               # Not converged
+    end
+end
 
-    # Plot 1: Convergence rate comparison (log scale)
-    plt1 = plot(0:length(mean_fnorms_S2)-1, mean_fnorms_S2, label = "S₂", lw = 3)
-    plot!(plt1, 0:length(mean_fnorms_T2)-1, mean_fnorms_T2, label = "T₂", lw = 3)
-    plot!(plt1, 0:length(mean_fnorms_T2_IG)-1, mean_fnorms_T2_IG, label = "T₂ with IG", lw = 3)
-    plot!(plt1, yaxis = :log10, xlim = [0, 30], ylim = [ε, 10], xlabel = "Iterations", ylabel = "Error")
+# Compute mean error norms across all test cases
+mean_fnorms_S2 = mean(fnorms_S2, dims = 1)
+mean_fnorms_T2 = mean(fnorms_T2, dims = 1)
+mean_fnorms_T2_IG = mean(fnorms_T2_IG, dims = 1)
 
-    global xT = 0;
+# Remove trailing zeros (beyond convergence) with tolerance
+ε = 1e-9;
+mean_fnorms_S2 = mean_fnorms_S2[1:findall(x -> x < ε, mean_fnorms_S2)[1][2]]
+mean_fnorms_T2 = mean_fnorms_T2[1:findall(x -> x < ε, mean_fnorms_T2)[1][2]]
+mean_fnorms_T2_IG = mean_fnorms_T2_IG[1:findall(x -> x < ε, mean_fnorms_T2_IG)[1][2]]
 
-    # Plot 2: Convergence regions visualization
-    plt21 = plot(xlim = [-1,1], xlabel = "p₀", title = "S₂")
-    plot!(plt21, S₂, c = :black, label = nothing)
-    # Color code: green=converged, blue=converged but hit bounds, red=not converged
-    color = [conv_S2[i]==1 ? :green : conv_S2[i] == 0 ? :blue : :red for i ∈ 1:N]
-    scatter!(sol_S2, xT_span, color = color, markerstrokecolor = color, marker = 2, label =nothing)
-    plot!(plt21, [-0.75, -0.75], [-5, 5], c = :black, ls = :dash, label = nothing)  # Initial guess line
+# Plot 1: Convergence rate comparison (log scale)
+plt1 = plot(0:length(mean_fnorms_S2)-1, mean_fnorms_S2, label = "S₂", lw = 3)
+plot!(plt1, 0:length(mean_fnorms_T2)-1, mean_fnorms_T2, label = "T₂", lw = 3)
+plot!(plt1, 0:length(mean_fnorms_T2_IG)-1, mean_fnorms_T2_IG, label = "T₂ with IG", lw = 3)
+plot!(plt1, yaxis = :log10, xlim = [0, 30], ylim = [ε, 10], xlabel = "Iterations", ylabel = "Error")
 
-    plt22 = plot(xlim = [-1,1], xlabel = "q₀", title = "T₂")
-    plot!(plt22, T₂, c = :black, label = nothing)
-    color = [conv_T2[i]==1 ? :green : conv_T2[i] == 0 ? :blue : :red for i ∈ 1:N]
-    scatter!(plt22, sol_T2, yT_span, color = color, markerstrokecolor = color, marker = 2, label = "")
-    plot!(plt22, [0, 0], [T2_span[1], T2_span[end]], c = :black, ls = :dash, label = nothing)  # Initial guess line
+global xT = 0;
 
-    plt23 = plot(xlim = [-1,1], xlabel = "q₀", title = "T₂ with IG")
-    plot!(plt23, T₂, c = :black, label = nothing)
-    color = [conv_T2_IG[i]==1 ? :green : conv_T2_IG[i] == 0 ? :blue : :red for i ∈ 1:N]
-    scatter!(plt23, sol_T2, yT_span, color = color, markerstrokecolor = color, marker = 2, label = "")
-    plot!(plt23, [-1, 1], [-1, 1], c = :black, ls = :dash, label = nothing)  # Natural initial guess line
+# Plot 2: Convergence regions visualization
+plt21 = plot(xlim = [-1,1], xlabel = "p₀", title = "S₂")
+plot!(plt21, S₂, c = :black, label = nothing)
+# Color code: green=converged, blue=converged but hit bounds, red=not converged
+color = [conv_S2[i]==1 ? :green : conv_S2[i] == 0 ? :blue : :red for i ∈ 1:N]
+scatter!(sol_S2, xT_span, color = color, markerstrokecolor = color, marker = 2, label =nothing)
+plot!(plt21, [-0.75, -0.75], [-5, 5], c = :black, ls = :dash, label = nothing)  # Initial guess line
 
-    # Add legend
-    scatter!(plt21, 1,1, color = :green, markerstrokecolor = :green, marker = 2, label = "converged")
-    scatter!(plt21, 1,1, color = :blue, markerstrokecolor = :blue, marker = 2, label = "converged but HB")
-    scatter!(plt21, 1,1, color = :red, markerstrokecolor = :red, marker = 2, label = "not converged")
+plt22 = plot(xlim = [-1,1], xlabel = "q₀", title = "T₂")
+plot!(plt22, T₂, c = :black, label = nothing)
+color = [conv_T2[i]==1 ? :green : conv_T2[i] == 0 ? :blue : :red for i ∈ 1:N]
+scatter!(plt22, sol_T2, yT_span, color = color, markerstrokecolor = color, marker = 2, label = "")
+plot!(plt22, [0, 0], [T2_span[1], T2_span[end]], c = :black, ls = :dash, label = nothing)  # Initial guess line
 
-    # Combine plots
-    plt2 = plot(plt21, plt22, plt23, layout = grid(1,3, widths = [0.30, 0.35, 0.35]))
-    plt = plot(plt1, plt2, layout = grid(2,1, heights = [0.5, 0.5]), size=(800, 800)) 
+plt23 = plot(xlim = [-1,1], xlabel = "q₀", title = "T₂ with IG")
+plot!(plt23, T₂, c = :black, label = nothing)
+color = [conv_T2_IG[i]==1 ? :green : conv_T2_IG[i] == 0 ? :blue : :red for i ∈ 1:N]
+scatter!(plt23, sol_T2, yT_span, color = color, markerstrokecolor = color, marker = 2, label = "")
+plot!(plt23, [-1, 1], [-1, 1], c = :black, ls = :dash, label = nothing)  # Natural initial guess line
 
-    nothing; # hide
-    ```
+# Add legend
+scatter!(plt21, 1,1, color = :green, markerstrokecolor = :green, marker = 2, label = "converged")
+scatter!(plt21, 1,1, color = :blue, markerstrokecolor = :blue, marker = 2, label = "converged but HB")
+scatter!(plt21, 1,1, color = :red, markerstrokecolor = :red, marker = 2, label = "not converged")
+
+# Combine plots
+plt2 = plot(plt21, plt22, plt23, layout = grid(1,3, widths = [0.30, 0.35, 0.35]))
+plt = plot(plt1, plt2, layout = grid(2,1, heights = [0.5, 0.5]), size=(800, 800)) 
+
+nothing; # hide
+```
+
+:::
 
 ```@example main
     # Print convergence statistics

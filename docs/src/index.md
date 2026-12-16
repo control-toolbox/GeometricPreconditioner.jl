@@ -1,3 +1,5 @@
+# Geometric preconditioner for indirect shooting
+
 The goal of this application is to improve the convergence of indirect shooting method for solving optimal control problems. The indirect shooting method is a powerful technique for solving optimal control problems via the Pontryagin Maximum Principle, but it often suffers from poor convergence properties due to the sensitivity of the shooting function.
 
 The first part focuses on the proper implementation of the indirect shooting method. A critical aspect of the shooting method is the computation of the Jacobian of the shooting function, which is required by Newton-type solvers. Automatic differentiation can be used to compute this Jacobian, but some implementation choices can lead to a false result.
@@ -30,56 +32,36 @@ with ``x_0``, ``t_0``, ``x_f`` and ``t_f`` fixed. This problem is simple, and ca
 ```@setup main
 using Pkg
 using InteractiveUtils
-using Markdown
-
-# Download links for the benchmark environment
-function _downloads_toml(DIR)
-    link_manifest = joinpath("assets", DIR, "Manifest.toml")
-    link_project = joinpath("assets", DIR, "Project.toml")
-    return Markdown.parse("""
-    You can download the exact environment used to build this documentation:
-    - 📦 [Project.toml]($link_project) - Package dependencies
-    - 📋 [Manifest.toml]($link_manifest) - Complete dependency tree with versions
-    """)
-end
 ```
 
 ```@example main
-_downloads_toml(".") # hide
+using Markdown # hide
+Markdown.parse(join([ # hide
+    "| Download | Contents |", # hide
+    "| :--- | :--- |", # hide
+    "| [`Project.toml`](assets/Project.toml) | the packages this documentation depends on directly |", # hide
+    "| [`Manifest.toml`](assets/Manifest.toml) | the exact version of every package in the resolved dependency tree |", # hide
+], "\n")) # hide
 ```
 
-```@raw html
-<details style="margin-bottom: 0.5em; margin-top: 1em;"><summary>ℹ️ Version info</summary>
-```
+::: details Environment used to build this documentation
+
+**Julia version and operating system**
 
 ```@example main
 versioninfo() # hide
 ```
 
-```@raw html
-</details>
-```
-
-```@raw html
-<details style="margin-bottom: 0.5em;"><summary>📦 Package status</summary>
-```
+**Direct dependencies**
 
 ```@example main
 Pkg.status() # hide
 ```
 
-```@raw html
-</details>
-```
-
-```@raw html
-<details style="margin-bottom: 0.5em;"><summary>📚 Complete manifest</summary>
-```
+**Full dependency tree**
 
 ```@example main
 Pkg.status(; mode = PKGMODE_MANIFEST) # hide
 ```
 
-```@raw html
-</details>
-```
+:::
