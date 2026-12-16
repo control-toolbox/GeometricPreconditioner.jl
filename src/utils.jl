@@ -103,13 +103,15 @@ function fit_ellipse(x, y)
 end
 
 """
-    plot_sol(sol, t, size = (800, 600))
+    plot_sol(sol, t::AbstractVector; size = (800, 600))
+    plot_sol(sol, size::Tuple = (800, 600))
 
 Plot the solution of an optimal control problem, showing state, costate, and control variables.
 
 # Arguments
-- `sol`: Trajectory of a Hamiltonian flow of OptimalControl.jl: `sol(t)` is the pair `(x̂, p̂)`
-  of the augmented state `(x⁰, x)` and costate `(p⁰, p)`
+- `sol`: With `t`, trajectory of a Hamiltonian flow of OptimalControl.jl v3: `sol(t)` is the
+  pair `(x̂, p̂)` of the augmented state `(x⁰, x)` and costate `(p⁰, p)`. Without `t`, ODE
+  solution of the vector `(x⁰, x, p⁰, p)`, as given by the flows of OptimalControl.jl v2
 - `t`: Times at which the solution is plotted
 - `size`: Tuple specifying figure size (width, height), default (800, 600)
 
@@ -117,18 +119,23 @@ Plot the solution of an optimal control problem, showing state, costate, and con
 - A combined plot with state and costate variables (top) and control (bottom)
 
 # Details
-- Extracts state variables x⁰, x and costate variables p⁰, p from solution
 - Control u is computed as sign(p) (bang-bang control)
 - Layout: 2x2 grid for state/costate, with control plot below
 """
-function plot_sol(sol, t, size = (800, 600))
-
-    # Extract state/costate variables from the solution
+function plot_sol(sol, t::AbstractVector; size = (800, 600))
     z = sol.(t)                                   # Pairs (augmented state, augmented costate)
-    x⁰ = [x̂[1] for (x̂, p̂) in z]                   # First state variable
-    x  = [x̂[2] for (x̂, p̂) in z]                   # Second state variable
-    p⁰ = [p̂[1] for (x̂, p̂) in z]                   # First costate variable
-    p  = [p̂[2] for (x̂, p̂) in z]                   # Second costate variable
+    return _plot_sol(t, [[x̂; p̂] for (x̂, p̂) in z], size)
+end
+
+plot_sol(sol, size::Tuple = (800, 600)) = _plot_sol(sol.t, sol.u, size)
+
+# Plot from the times and the vectors (x⁰, x, p⁰, p) at these times
+function _plot_sol(t, z, size)
+
+    x⁰ = getindex.(z, 1)                          # First state variable
+    x  = getindex.(z, 2)                          # Second state variable
+    p⁰ = getindex.(z, 3)                          # First costate variable
+    p  = getindex.(z, 4)                          # Second costate variable
     u = sign.(p)                                  # Control (bang-bang: ±1)
 
     # Create individual plots for each variable

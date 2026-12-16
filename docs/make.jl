@@ -16,6 +16,10 @@ using Plots
 # (ct-conventions SITE12).
 Base.showable(::MIME"image/png", ::Plots.Plot) = false
 
+# The router of VitePress takes a link to a file of unknown extension for a page, and shows
+# its 404 page on a click: declare the extension of the files served from `src/public/`.
+ENV["VITE_EXTRA_EXTENSIONS"] = "toml"
+
 # For reproducibility: VitePress drops a `.toml` linked from a page, so the files are served
 # from `src/public/` (copied verbatim to the site root); the copy in `src/assets/` is there
 # for the link checker of Documenter.

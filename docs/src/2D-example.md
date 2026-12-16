@@ -236,6 +236,8 @@ function affect!(integrator)
 end
 
 cb = ContinuousCallback(condition, affect!)                 # Callback 
+# We use the flow of the Hamiltonian, not `Flow(ocp, (x, p) -> α)`, which also gives the
+# callback to the quadrature of the cost: https://github.com/control-toolbox/CTFlows.jl/issues/565
 Hα(x, p) = -x + α * p                                       # Hamiltonian h(x, p, -1, α)
 φ_ = Flow(Hamiltonian(Hα); callback = cb, options...)       # Intermediate flow
 
