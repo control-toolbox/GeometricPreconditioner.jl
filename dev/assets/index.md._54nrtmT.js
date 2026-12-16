@@ -16,9 +16,9 @@ import{_ as l,o as n,c as i,j as s,a as e,ao as t}from"./chunks/framework.BTAaiG
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  Official https://julialang.org release</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">Platform Info:</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  OS: Linux (x86_64-linux-gnu)</span></span>
-<span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  CPU: 4 × AMD EPYC 9V74 80-Core Processor</span></span>
+<span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  CPU: 4 × AMD EPYC 9V45 96-Core Processor</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  WORD_SIZE: 64</span></span>
-<span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  LLVM: libLLVM-18.1.7 (ORCJIT, znver4)</span></span>
+<span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  LLVM: libLLVM-18.1.7 (ORCJIT, znver5)</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  GC: Built with stock GC</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">Threads: 1 default, 1 interactive, 1 GC (on 4 virtual cores)</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">Environment:</span></span>
@@ -26,7 +26,7 @@ import{_ as l,o as n,c as i,j as s,a as e,ao as t}from"./chunks/framework.BTAaiG
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [e30172f5] Documenter v1.20.0</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [4710194d] DocumenterVitepress v0.3.10</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [f6369f11] ForwardDiff v1.5.1</span></span>
-<span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [4fb4c77a] GeometricPreconditioner v0.4.0 \`~/work/GeometricPreconditioner.jl/GeometricPreconditioner.jl\`</span></span>
+<span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [4fb4c77a] GeometricPreconditioner v0.5.0 \`~/work/GeometricPreconditioner.jl/GeometricPreconditioner.jl\`</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [b964fa9f] LaTeXStrings v1.4.1</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [4854310b] MINPACK v1.3.0</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [5f98b655] OptimalControl v3.0.1</span></span>
@@ -99,7 +99,7 @@ import{_ as l,o as n,c as i,j as s,a as e,ao as t}from"./chunks/framework.BTAaiG
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [77dc65aa] FunctionWrappersWrappers v1.13.0</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [46192b85] GPUArraysCore v0.2.2</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [28b8d3ca] GR v0.73.30</span></span>
-<span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [4fb4c77a] GeometricPreconditioner v0.4.0 \`~/work/GeometricPreconditioner.jl/GeometricPreconditioner.jl\`</span></span>
+<span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [4fb4c77a] GeometricPreconditioner v0.5.0 \`~/work/GeometricPreconditioner.jl/GeometricPreconditioner.jl\`</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [d7ba0133] Git v1.6.0</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [076d061b] HashArrayMappedTries v0.2.0</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [b5f81e59] IOCapture v1.0.0</span></span>
@@ -172,7 +172,7 @@ import{_ as l,o as n,c as i,j as s,a as e,ao as t}from"./chunks/framework.BTAaiG
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [9fe22ead] RespecializeParams v1.3.0</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [37e2e3b7] ReverseDiff v1.18.12</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [7e49a35a] RuntimeGeneratedFunctions v0.5.27</span></span>
-<span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [0bca4576] SciMLBase v3.59.0</span></span>
+<span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [0bca4576] SciMLBase v3.59.1</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [19f34311] SciMLJacobianOperators v0.1.20</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [a6db7da4] SciMLLogging v2.1.0</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">  [c0aeaf25] SciMLOperators v1.30.5</span></span>

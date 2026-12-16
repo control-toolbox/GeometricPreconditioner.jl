@@ -890,7 +890,7 @@ version = "0.73.30+0"
 deps = ["Plots"]
 path = "/home/runner/work/GeometricPreconditioner.jl/GeometricPreconditioner.jl"
 uuid = "4fb4c77a-c2a1-4666-8b47-e5158870c0af"
-version = "0.4.0"
+version = "0.5.0"
 
 [[deps.GettextRuntime_jll]]
 deps = ["Artifacts", "CompilerSupportLibraries_jll", "JLLWrappers", "Libdl", "Libiconv_jll"]
@@ -1962,9 +1962,9 @@ version = "0.7.0"
 
 [[deps.SciMLBase]]
 deps = ["ADTypes", "Accessors", "Adapt", "ArrayInterface", "CommonSolve", "ConstructionBase", "Distributed", "DocStringExtensions", "EnumX", "FindFirstFunctions", "FunctionWrappersWrappers", "IteratorInterfaceExtensions", "LinearAlgebra", "Logging", "LoggingExtras", "Markdown", "PreallocationTools", "PrecompileTools", "Preferences", "Printf", "Random", "RecipesBase", "RecursiveArrayTools", "RuntimeGeneratedFunctions", "SciMLLogging", "SciMLOperators", "SciMLPublic", "SciMLStructures", "StaticArraysCore", "Statistics", "SymbolicIndexingInterface"]
-git-tree-sha1 = "4b60fbc135ed36f3eb2d59f4859354d1f25e51fa"
+git-tree-sha1 = "81fc82b0ca0de9b1928df4fafa0ff17446a7e8b4"
 uuid = "0bca4576-84f4-4d90-8ffe-ffa030f20462"
-version = "3.59.0"
+version = "3.59.1"
 
     [deps.SciMLBase.extensions]
     SciMLBaseChainRulesCoreExt = "ChainRulesCore"
